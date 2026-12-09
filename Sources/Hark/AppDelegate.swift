@@ -21,7 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Controller.shared.onModeChange = { [weak self] in self?.updateIcon() }
 
         // Ctrl+V opens the transcript history from anywhere.
-        GlobalHotkey.register(id: 1, keyCode: kVK_ANSI_V, modifiers: controlKey) { HistoryPanel.shared.toggle() }
+        GlobalHotkey.register(id: 1, keyCode: kVK_ANSI_V, modifiers: controlKey, onPress: { HistoryPanel.shared.toggle() })
+        Shortcuts.registerCustom()
+        AudioDucker.restoreAfterCrash()
         KeyMonitor.shared.start()
         HistoryPanel.shared.build()
 

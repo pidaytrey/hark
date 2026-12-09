@@ -6,7 +6,9 @@ final class KeyMonitor {
     static let shared = KeyMonitor()
     private var tap: CFMachPort?
     private var retry: Timer?
-    private var isDown = false
+    /// The modifier key currently held as the dictation trigger, if any.
+    private var heldKey: Int64?
+    private var isDown: Bool { heldKey != nil }
 
     var isActive: Bool { tap != nil }
 
@@ -47,14 +49,6 @@ final class KeyMonitor {
         return true
     }
 
-    private var trigger: (code: Int64, flag: CGEventFlags) {
-        switch Settings.shared.hotkey {
-        case "rightOption": return (Int64(kVK_RightOption), .maskAlternate)
-        case "rightCommand": return (Int64(kVK_RightCommand), .maskCommand)
-        default: return (Int64(kVK_Function), .maskSecondaryFn)
-        }
-    }
-
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         let pass = Unmanaged.passUnretained(event)
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
@@ -63,14 +57,14 @@ final class KeyMonitor {
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         if type == .flagsChanged {
-            let (triggerCode, flag) = trigger
-            if code == triggerCode {
-                let down = event.flags.contains(flag)
+            if let key = Shortcuts.enabledModifierKeys.first(where: { $0.keyCode == code }),
+               heldKey == nil || heldKey == code {
+                let down = event.flags.contains(key.flag)
                 if down, !isDown {
-                    isDown = true
+                    heldKey = code
                     DispatchQueue.main.async { Controller.shared.triggerDown() }
                 } else if !down, isDown {
-                    isDown = false
+                    heldKey = nil
                     DispatchQueue.main.async { Controller.shared.triggerUp() }
                 }
             } else if isDown {
@@ -86,28 +80,43 @@ final class KeyMonitor {
     }
 }
 
-/// System-wide shortcuts that need no permission (Carbon hot keys).
+/// System-wide shortcuts that need no permission (Carbon hot keys). The keystroke goes to Hark only.
 enum GlobalHotkey {
-    private static var actions: [UInt32: () -> Void] = [:]
+    private static var actions: [UInt32: (Bool) -> Void] = [:]
+    private static var refs: [UInt32: EventHotKeyRef] = [:]
     private static var installed = false
 
-    static func register(id: UInt32, keyCode: Int, modifiers: Int, action: @escaping () -> Void) {
+    /// `action` gets true when the shortcut is pressed and false when it is released.
+    static func register(id: UInt32, keyCode: Int, modifiers: Int, action: @escaping (Bool) -> Void) {
         if !installed {
             installed = true
-            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                         EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
             InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
                 var hotKeyID = EventHotKeyID()
                 GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                   nil, MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
-                GlobalHotkey.actions[hotKeyID.id]?()
+                let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+                GlobalHotkey.actions[hotKeyID.id]?(pressed)
                 return noErr
-            }, 1, &spec, nil, nil)
+            }, 2, &specs, nil, nil)
         }
         actions[id] = action
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: OSType(0x4841524B), id: id)   // 'HARK'
         let status = RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), hotKeyID, GetApplicationEventTarget(), 0, &ref)
-        if status != noErr { Log.write("hotkey: could not register id \(id) (status \(status))") }
+        if status != noErr { Log.write("hotkey: could not register id \(id) (status \(status)); another app may own it") }
+        if let ref { refs[id] = ref }
+    }
+
+    /// Runs `action` on press only.
+    static func register(id: UInt32, keyCode: Int, modifiers: Int, onPress action: @escaping () -> Void) {
+        register(id: id, keyCode: keyCode, modifiers: modifiers) { pressed in if pressed { action() } }
+    }
+
+    static func unregister(_ id: UInt32) {
+        if let ref = refs.removeValue(forKey: id) { UnregisterEventHotKey(ref) }
+        actions[id] = nil
     }
 }
 

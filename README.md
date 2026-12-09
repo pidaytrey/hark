@@ -5,6 +5,8 @@ Private dictation for your Mac. Hold the **fn / Globe** key, talk, let go, and y
 ## What it does
 
 - **Push to talk or hands-free.** Hold fn to talk and release to finish, or tap fn once to keep recording until you tap it again. Esc cancels.
+- **Your keys.** Use fn, any right-hand modifier (Option, Command, Control, Shift), or record your own shortcuts such as ⌃⌥Space or F5, as many as you like (Settings → General).
+- **Quieter while you talk.** Other audio is turned down while recording and back up afterwards (on by default; adjustable or off in Settings → General).
 - **History.** Press **Ctrl+V** to search everything you've dictated, copy or paste an old transcript, pin favourites, and read long ones in a side pane.
 - **Transcribe files.** Drop audio or video files onto the history window (or use ⌘O) to transcribe recordings, lectures and voice memos of any length.
 - **Nothing gets lost.** Audio is saved to disk while you talk, so a crash or power cut doesn't lose a recording; Hark picks up unfinished ones when it reopens. Failed transcripts can be retried.
@@ -36,7 +38,7 @@ macOS will ask for two permissions. Hark needs both:
 - **Microphone**, to hear you.
 - **Accessibility**, to notice the fn key and paste text. Turn on Hark in System Settings → Privacy & Security → Accessibility.
 
-If the fn key opens the emoji picker or starts Apple's dictation, set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**. You can also pick right Option or right Command as Hark's key in Settings → General.
+If the fn key opens the emoji picker or starts Apple's dictation, set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**. You can also use a different key, or add your own shortcut, in Settings → General.
 
 Hark's Settings → Setup tab shows a checklist of anything still missing.
 

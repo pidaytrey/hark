@@ -54,7 +54,13 @@ final class Settings: ObservableObject {
 
     private func get<T>(_ key: String, _ fallback: T) -> T { d.object(forKey: key) as? T ?? fallback }
 
-    @Published var hotkey: String { didSet { d.set(hotkey, forKey: "hotkey") } }              // fn | rightOption | rightCommand
+    /// Modifier keys that start dictation on their own: fn, rightOption, rightCommand, rightControl, rightShift.
+    @Published var dictationKeys: [String] { didSet { d.set(dictationKeys, forKey: "dictationKeys") } }
+    /// Extra shortcuts recorded by the user, as "keyCode:carbonModifiers:label".
+    @Published var customShortcuts: [String] { didSet { d.set(customShortcuts, forKey: "customShortcuts"); Shortcuts.registerCustom() } }
+    @Published var lowerAudio: Bool { didSet { d.set(lowerAudio, forKey: "lowerAudio") } }
+    /// How loud other audio stays while recording, as a fraction of its volume.
+    @Published var lowerAudioLevel: Double { didSet { d.set(lowerAudioLevel, forKey: "lowerAudioLevel") } }
     @Published var tapThreshold: Double { didSet { d.set(tapThreshold, forKey: "tapThreshold") } }
     @Published var autoPaste: Bool { didSet { d.set(autoPaste, forKey: "autoPaste") } }
     @Published var restoreClipboard: Bool { didSet { d.set(restoreClipboard, forKey: "restoreClipboard") } }
@@ -78,7 +84,10 @@ final class Settings: ObservableObject {
     private init() {
         let d = UserDefaults.standard
         func get<T>(_ key: String, _ fallback: T) -> T { d.object(forKey: key) as? T ?? fallback }
-        hotkey = get("hotkey", "fn")
+        dictationKeys = get("dictationKeys", [d.string(forKey: "hotkey") ?? "fn"])
+        customShortcuts = get("customShortcuts", [String]())
+        lowerAudio = get("lowerAudio", true)
+        lowerAudioLevel = get("lowerAudioLevel", 0.25)
         tapThreshold = get("tapThreshold", 0.35)
         autoPaste = get("autoPaste", true)
         restoreClipboard = get("restoreClipboard", true)

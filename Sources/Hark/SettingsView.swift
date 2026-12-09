@@ -98,7 +98,7 @@ struct SettingsView: View {
                 check(health.engine, "whisper.cpp", health.engine ? "Installed." : "Run: brew install whisper-cpp")
                 check(health.model, "Whisper model", health.model ? (settings.modelPath as NSString).lastPathComponent : "No model file at \(settings.modelPath)")
             }
-            if settings.hotkey == "fn" {
+            if settings.dictationKeys.contains("fn") {
                 Section("fn key") {
                     check(health.fnKeyFree, "Globe key set to \"Do Nothing\"",
                           "Otherwise macOS also opens the emoji picker or its own dictation when you tap fn. In Keyboard settings, set \"Press 🌐 key to\" to \"Do Nothing\".",
@@ -113,11 +113,28 @@ struct SettingsView: View {
 
     private var general: some View {
         Form {
-            Section("Dictation key") {
-                Picker("Key", selection: $settings.hotkey) {
-                    Text("fn (Globe)").tag("fn")
-                    Text("Right Option").tag("rightOption")
-                    Text("Right Command").tag("rightCommand")
+            Section("Dictation keys") {
+                ForEach(Shortcuts.modifierKeys) { key in
+                    Toggle(key.name, isOn: Binding(
+                        get: { settings.dictationKeys.contains(key.id) },
+                        set: { on in
+                            settings.dictationKeys.removeAll { $0 == key.id }
+                            if on { settings.dictationKeys.append(key.id) }
+                        }))
+                }
+                ForEach(Shortcuts.custom, id: \.self) { shortcut in
+                    HStack {
+                        Text(shortcut.label).font(.system(.body, design: .rounded).weight(.medium))
+                        Spacer()
+                        Button { settings.customShortcuts.removeAll { $0 == shortcut.stored } } label: {
+                            Image(systemName: "minus.circle.fill").foregroundColor(.secondary)
+                        }.buttonStyle(.borderless).help("Remove")
+                    }
+                }
+                ShortcutRecorder()
+                if settings.dictationKeys.isEmpty && settings.customShortcuts.isEmpty {
+                    Text("No key is set, so dictation can only be started from the menu bar.")
+                        .font(.callout).foregroundColor(.orange)
                 }
                 LabeledContent("Tap vs. hold") {
                     HStack {
@@ -125,7 +142,7 @@ struct SettingsView: View {
                         Text("\(Int(settings.tapThreshold * 1000)) ms").monospacedDigit().frame(width: 60)
                     }
                 }
-                Text("Hold the key to talk and release to finish. A tap shorter than this locks recording on until you tap again. Esc cancels. Ctrl+V opens the history.")
+                Text("Any of these works. Hold to talk and release to finish; a tap shorter than this locks recording on until you tap again. Esc cancels. Ctrl+V opens the history.")
                     .font(.callout).foregroundColor(.secondary)
             }
             Section("Microphone") {
@@ -140,6 +157,20 @@ struct SettingsView: View {
             Section("After transcribing") {
                 Toggle("Paste into the app I'm using", isOn: $settings.autoPaste)
                 Toggle("Put my previous clipboard back after pasting", isOn: $settings.restoreClipboard)
+            }
+            Section("While recording") {
+                Toggle("Lower other audio", isOn: $settings.lowerAudio)
+                if settings.lowerAudio {
+                    LabeledContent("Lower to") {
+                        HStack {
+                            Slider(value: $settings.lowerAudioLevel, in: 0...0.75, step: 0.05)
+                            Text(settings.lowerAudioLevel == 0 ? "Silent" : "\(Int(settings.lowerAudioLevel * 100))%")
+                                .monospacedDigit().frame(width: 60)
+                        }
+                    }
+                }
+                Text("Turns your Mac's volume down while you talk and back up when you stop. If you change the volume yourself mid-recording, Hark leaves it where you put it.")
+                    .font(.callout).foregroundColor(.secondary)
             }
             Section("Recording pill") {
                 HStack {

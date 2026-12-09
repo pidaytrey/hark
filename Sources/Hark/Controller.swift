@@ -73,13 +73,7 @@ final class Controller {
         }
     }
 
-    var hotkeyName: String {
-        switch Settings.shared.hotkey {
-        case "rightOption": return "right ⌥"
-        case "rightCommand": return "right ⌘"
-        default: return "fn"
-        }
-    }
+    var hotkeyName: String { Shortcuts.primaryName }
 
     // MARK: recording
 
@@ -111,12 +105,14 @@ final class Controller {
         Store.shared.insert(row)
         currentID = id
         if Settings.shared.sounds { Sounds.play(Settings.shared.startSound) }
+        AudioDucker.lower(after: Settings.shared.sounds ? 0.35 : 0)
         HUD.shared.showRecording(hint: "Hold to talk · tap to lock")
         return true
     }
 
     private func endRecording() -> (id: String, duration: Double)? {
         holdTimer?.invalidate()
+        AudioDucker.restore()
         guard let id = currentID else { mode = .idle; return nil }
         let duration = recorder.stop()
         currentID = nil
