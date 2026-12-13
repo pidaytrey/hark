@@ -4,7 +4,7 @@ import AVFoundation
 import Carbon.HIToolbox
 import SwiftUI
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var sweepTimer: Timer?
@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
         }
-        if !Health.shared.allGood { openSettings() }
+        if !Health.shared.allGood || CommandLine.arguments.contains("--settings") { openSettings() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -131,13 +131,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HUD.shared.flash("Copied")
     }
 
+    /// Throw the Settings window away when it closes so nothing in it keeps running.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow else { return }
+        DispatchQueue.main.async { [weak self] in
+            window.contentViewController = nil
+            self?.settingsWindow = nil
+        }
+    }
+
     @objc func openSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "Hark Settings"
             window.isReleasedWhenClosed = false
-            window.contentViewController = NSHostingController(rootView: SettingsView())
+            let host = NSHostingController(rootView: SettingsView())
+            // The view has a fixed size; letting it also drive the window size can make the two
+            // keep re-laying each other out, which burns CPU.
+            host.sizingOptions = []
+            window.contentViewController = host
+            window.delegate = self
             window.center()
             settingsWindow = window
         }

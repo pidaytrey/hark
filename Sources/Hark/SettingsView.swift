@@ -19,25 +19,35 @@ final class Health: ObservableObject {
 
     var allGood: Bool { microphone && accessibility && model && engine }
 
+    /// Assigns only when the value changed, so an unchanged check doesn't redraw Settings.
+    private func update<T: Equatable>(_ path: ReferenceWritableKeyPath<Health, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    /// Cheap permission and setup checks. Safe to run every few seconds while Settings is open.
     func refresh() {
-        microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        accessibility = AXIsProcessTrusted()
-        model = Transcriber.shared.modelExists
-        engine = Transcriber.binary("whisper-cli") != nil
+        update(\.microphone, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        update(\.accessibility, AXIsProcessTrusted())
+        update(\.model, Transcriber.shared.modelExists)
+        update(\.engine, Transcriber.binary("whisper-cli") != nil)
         // 0 means the Globe/fn key is set to "Do Nothing" in Keyboard settings.
         let usage = UserDefaults(suiteName: "com.apple.HIToolbox")?.object(forKey: "AppleFnUsageType") as? Int
-        fnKeyFree = usage == 0
-        wisprRunning = NSWorkspace.shared.runningApplications.contains { ($0.localizedName ?? "").contains("Wispr") }
+        update(\.fnKeyFree, usage == 0)
+        update(\.wisprRunning, NSWorkspace.shared.runningApplications.contains { ($0.localizedName ?? "").contains("Wispr") })
+    }
+
+    /// Storage totals and Ollama models. Reads the whole history, so only when Settings opens.
+    func refreshStats() {
         DispatchQueue.global(qos: .utility).async {
             let models = Ollama.models()
             let bytes = Controller.audioBytes()
             let done = Store.shared.list(limit: 1_000_000).filter { $0.status == "done" }
             let words = done.reduce(0) { $0 + wordCount($1.text) }
             DispatchQueue.main.async {
-                self.ollamaModels = models
-                self.audioBytes = bytes
-                self.transcriptCount = done.count
-                self.totalWords = words
+                self.update(\.ollamaModels, models)
+                self.update(\.audioBytes, bytes)
+                self.update(\.transcriptCount, done.count)
+                self.update(\.totalWords, words)
             }
         }
     }
@@ -47,18 +57,24 @@ struct SettingsView: View {
     @ObservedObject var settings = Settings.shared
     @ObservedObject var health = Health.shared
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
-    private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    @AppStorage("settingsTab") private var tab = "setup"
+    @State private var microphones: [AudioDevices.Device] = []
+    private let timer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        TabView {
-            setup.tabItem { Label("Setup", systemImage: "checklist") }
-            general.tabItem { Label("General", systemImage: "gearshape") }
-            textTab.tabItem { Label("Text", systemImage: "text.badge.checkmark") }
-            words.tabItem { Label("Words", systemImage: "character.book.closed") }
-            storage.tabItem { Label("Storage", systemImage: "internaldrive") }
+        TabView(selection: $tab) {
+            setup.tabItem { Label("Setup", systemImage: "checklist") }.tag("setup")
+            general.tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            textTab.tabItem { Label("Text", systemImage: "text.badge.checkmark") }.tag("text")
+            words.tabItem { Label("Words", systemImage: "character.book.closed") }.tag("words")
+            storage.tabItem { Label("Storage", systemImage: "internaldrive") }.tag("storage")
         }
         .frame(width: 600, height: 500)
-        .onAppear { health.refresh() }
+        .onAppear {
+            health.refresh()
+            health.refreshStats()
+            microphones = AudioDevices.inputs()
+        }
         .onReceive(timer) { _ in health.refresh() }
     }
 
@@ -149,7 +165,7 @@ struct SettingsView: View {
                 Picker("Record from", selection: $settings.microphone) {
                     Text("Automatic (avoid Bluetooth mics)").tag("auto")
                     Text("System default").tag("system")
-                    ForEach(AudioDevices.inputs()) { device in Text(device.name).tag(device.uid) }
+                    ForEach(microphones) { device in Text(device.name).tag(device.uid) }
                 }
                 Text("Recording from a Bluetooth headset's own mic makes macOS switch it to low-quality call audio. Automatic uses the Mac's microphone instead whenever your input is Bluetooth, so what you're listening to keeps its sound.")
                     .font(.callout).foregroundColor(.secondary)
