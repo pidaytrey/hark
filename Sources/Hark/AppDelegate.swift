@@ -151,11 +151,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             // keep re-laying each other out, which burns CPU.
             host.sizingOptions = []
             window.contentViewController = host
+            // Without sizing options the window shrinks to 0 × 0 here, so set its size explicitly.
+            window.setContentSize(NSSize(width: 600, height: 500))
+            // Open on the desktop the user is looking at, including over a full-screen app.
+            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.delegate = self
             window.center()
             settingsWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()
     }
 }
