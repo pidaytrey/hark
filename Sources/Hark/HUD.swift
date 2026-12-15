@@ -24,19 +24,52 @@ final class HUD {
     private var panel: NSPanel?
     private var hideWork: DispatchWorkItem?
 
+    private init() {
+        // Swiping to another desktop or full-screen app must not leave the pill behind.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.followSpace()
+        }
+    }
+
+    private func makePanel() {
+        panel?.orderOut(nil)
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 64),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.animationBehavior = .none   // no fade-out that would overlap the next pill
+        panel.level = .screenSaver   // above full-screen apps
+        panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary]
+        panel.contentView = ClickThroughHostingView(rootView: HUDView(state: state))
+        self.panel = panel
+    }
+
+    /// Asks the window server whether the pill is really being drawn on the screen in front of the user.
+    private var isOnScreen: Bool {
+        guard let panel, panel.isVisible,
+              let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else { return false }
+        return list.contains { ($0[kCGWindowNumber as String] as? Int) == panel.windowNumber }
+    }
+
+    private func followSpace() {
+        guard state.phase != .hidden, !dragging, !isOnScreen else { return }
+        makePanel()
+        place()
+        Log.write("pill: moved to the new screen, visible=\(isOnScreen)")
+    }
+
     private func present() {
         hideWork?.cancel()
-        if panel == nil {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 64),
-                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = false
-            panel.level = .statusBar
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-            panel.contentView = ClickThroughHostingView(rootView: HUDView(state: state))
-            self.panel = panel
-        }
+        // A long-lived window can stay tied to the desktop it was first shown on, so each
+        // appearance gets a fresh one, which joins whatever screen is in front.
+        if panel == nil || !isOnScreen { makePanel() }
+        place()
+    }
+
+    private func place() {
         if let panel, !dragging {
             if let saved = savedOrigin, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(NSRect(origin: saved, size: panel.frame.size).insetBy(dx: 200, dy: 10)) }) {
                 panel.setFrameOrigin(saved)
@@ -91,6 +124,10 @@ final class HUD {
         state.confirming = false
         state.phase = .recording
         present()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, self.state.phase == .recording else { return }
+            Log.write("pill: visible=\(self.isOnScreen)")
+        }
     }
 
     func showTranscribing() {
@@ -114,7 +151,9 @@ final class HUD {
     func hide() {
         hideWork?.cancel()
         state.phase = .hidden
+        dragStart = nil
         panel?.orderOut(nil)
+        panel = nil
     }
 }
 
