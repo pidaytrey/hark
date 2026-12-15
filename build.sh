@@ -7,6 +7,16 @@ cd "$(dirname "$0")"
 
 swift build -c release
 
+# Never cut off a dictation: wait for it to finish before replacing the app.
+DB="$HOME/Library/Application Support/Hark/hark.db"
+busy() { pgrep -x Hark >/dev/null && [[ -f "$DB" ]] && \
+  [[ "$(sqlite3 -readonly "$DB" "select count(*) from transcripts where status in ('recording','queued','transcribing')" 2>/dev/null)" != "0" ]]; }
+if busy; then
+  echo "Hark is in use; waiting for it to finish…"
+  while busy; do sleep 1; done
+  sleep 1   # let it paste
+fi
+
 # Quit the running copy first so nothing is replaced or re-signed underneath it.
 pkill -x Hark 2>/dev/null && sleep 1 || true
 

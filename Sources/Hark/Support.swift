@@ -65,6 +65,7 @@ final class Settings: ObservableObject {
     @Published var autoPaste: Bool { didSet { d.set(autoPaste, forKey: "autoPaste") } }
     @Published var restoreClipboard: Bool { didSet { d.set(restoreClipboard, forKey: "restoreClipboard") } }
     @Published var microphone: String { didSet { d.set(microphone, forKey: "microphone") } }   // auto | system | device UID
+    @Published var indicatorStyle: String { didSet { d.set(indicatorStyle, forKey: "indicatorStyle") } }   // pill | notchDrop | notchSides
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var startSound: String { didSet { d.set(startSound, forKey: "startSound") } }
     @Published var stopSound: String { didSet { d.set(stopSound, forKey: "stopSound") } }
@@ -92,6 +93,7 @@ final class Settings: ObservableObject {
         autoPaste = get("autoPaste", true)
         restoreClipboard = get("restoreClipboard", true)
         microphone = get("microphone", "auto")
+        indicatorStyle = get("indicatorStyle", "pill")
         sounds = get("sounds", true)
         startSound = get("startSound", "hark.rise")
         stopSound = get("stopSound", "hark.fall")

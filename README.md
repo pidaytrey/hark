@@ -7,13 +7,14 @@ Private dictation for your Mac. Hold the **fn / Globe** key, talk, let go, and y
 - **Push to talk or hands-free.** Hold fn to talk and release to finish, or tap fn once to keep recording until you tap it again. Esc cancels.
 - **Your keys.** Use fn, any right-hand modifier (Option, Command, Control, Shift), or record your own shortcuts such as ⌃⌥Space or F5, as many as you like (Settings → General).
 - **Quieter while you talk.** Other audio is turned down while recording and back up afterwards (on by default; adjustable or off in Settings → General).
+- **Pill or notch.** Show recording in a small pill you can drag anywhere, or on a MacBook with a notch, have it drop down from the notch or open out from its sides (Settings → General).
 - **History.** Press **Ctrl+V** to search everything you've dictated, copy or paste an old transcript, pin favourites, and read long ones in a side pane.
 - **Transcribe files.** Drop audio or video files onto the history window (or use ⌘O) to transcribe recordings, lectures and voice memos of any length.
 - **Nothing gets lost.** Audio is saved to disk while you talk, so a crash or power cut doesn't lose a recording; Hark picks up unfinished ones when it reopens. Failed transcripts can be retried.
 - **Small on disk.** Audio is deleted after a day by default; the text is kept.
 - **Cleanup.** Removes "um"s and "uh"s, fixes words it keeps getting wrong (Settings → Words), and expands spoken shortcuts into longer snippets.
 - **Bluetooth-friendly.** If your headphones are the input, Hark records from the Mac's microphone instead, so your music or call audio doesn't drop to low quality.
-- **Your choice of sounds** for start and stop, a movable recording pill, and launch at login.
+- **Your choice of sounds** for start and stop, and launch at login.
 
 Speech recognition uses [whisper.cpp](https://github.com/ggerganov/whisper.cpp) with the Whisper large-v3-turbo model, running locally.
 

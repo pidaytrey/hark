@@ -188,12 +188,18 @@ struct SettingsView: View {
                 Text("Turns your Mac's volume down while you talk and back up when you stop. If you change the volume yourself mid-recording, Hark leaves it where you put it.")
                     .font(.callout).foregroundColor(.secondary)
             }
-            Section("Recording pill") {
-                HStack {
-                    Text("Drag the pill while it's showing to move it. Hark remembers where you put it. Double-click it to send it back.")
+            Section("Recording indicator") {
+                IndicatorPicker()
+                if settings.indicatorStyle == "pill" {
+                    HStack {
+                        Text("Drag the pill while it's showing to move it. Double-click it to send it back.")
+                            .font(.callout).foregroundColor(.secondary)
+                        Spacer()
+                        Button("Reset Position") { HUD.shared.resetPosition() }
+                    }
+                } else {
+                    Text("On a screen without a notch, Hark shows the pill instead.")
                         .font(.callout).foregroundColor(.secondary)
-                    Spacer()
-                    Button("Reset Position") { HUD.shared.resetPosition() }
                 }
             }
             Section("Sounds") {
