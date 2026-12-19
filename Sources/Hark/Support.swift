@@ -86,7 +86,7 @@ final class Settings: ObservableObject {
         let d = UserDefaults.standard
         func get<T>(_ key: String, _ fallback: T) -> T { d.object(forKey: key) as? T ?? fallback }
         dictationKeys = get("dictationKeys", [d.string(forKey: "hotkey") ?? "fn"])
-        customShortcuts = get("customShortcuts", [String]())
+        customShortcuts = get("customShortcuts", [Shortcuts.insertKey.stored])
         lowerAudio = get("lowerAudio", true)
         lowerAudioLevel = get("lowerAudioLevel", 0.25)
         tapThreshold = get("tapThreshold", 0.35)

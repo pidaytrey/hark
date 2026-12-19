@@ -101,6 +101,7 @@ enum Shortcuts {
     static func keyName(_ code: Int, _ characters: String?) -> String {
         if let f = functionKeys[code] { return f }
         switch code {
+        case kVK_Help: return "Insert"   // PC keyboards' Insert key arrives as Help
         case kVK_Space: return "Space"
         case kVK_Return: return "Return"
         case kVK_Tab: return "Tab"
@@ -117,12 +118,20 @@ enum Shortcuts {
         }
     }
 
+    /// Keys that type nothing, so they can start dictation on their own without a modifier.
+    static func worksAlone(_ keyCode: Int) -> Bool {
+        functionKeys[keyCode] != nil || [kVK_Help, kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown].contains(keyCode)
+    }
+
+    /// The Insert key, on by default as a second way to dictate.
+    static let insertKey = Custom(keyCode: kVK_Help, modifiers: 0, label: "Insert")
+
     /// Why a key press can't be a dictation shortcut, or nil if it's fine.
     static func problem(keyCode: Int, modifiers: Int) -> String? {
         if keyCode == kVK_Escape { return nil }
-        let isFunctionKey = functionKeys[keyCode] != nil
-        if modifiers == 0 && !isFunctionKey { return "Add ⌃, ⌥ or ⌘ so the key still types normally." }
-        if modifiers == shiftKey && !isFunctionKey { return "Shift alone isn't enough. Add ⌃, ⌥ or ⌘." }
+        let alone = worksAlone(keyCode)
+        if modifiers == 0 && !alone { return "Add ⌃, ⌥ or ⌘ so the key still types normally. Insert, Home, End, Page Up/Down and F-keys work alone." }
+        if modifiers == shiftKey && !alone { return "Shift alone isn't enough. Add ⌃, ⌥ or ⌘." }
         if keyCode == kVK_ANSI_V && modifiers == controlKey { return "⌃V already opens your history." }
         if custom.contains(where: { $0.keyCode == keyCode && $0.modifiers == modifiers }) { return "You already have that shortcut." }
         return nil

@@ -158,7 +158,7 @@ struct SettingsView: View {
                         Text("\(Int(settings.tapThreshold * 1000)) ms").monospacedDigit().frame(width: 60)
                     }
                 }
-                Text("Any of these works. Hold to talk and release to finish; a tap shorter than this locks recording on until you tap again. Esc cancels. Ctrl+V opens the history.")
+                Text("Any of these works, and you can add your own key or combination. Hold to talk and release to finish; a tap shorter than this locks recording on until you tap again. Esc cancels. Ctrl+V opens the history.")
                     .font(.callout).foregroundColor(.secondary)
             }
             Section("Microphone") {
