@@ -41,6 +41,7 @@ enum Shortcuts {
     /// A short name for the first way to dictate, used in help text.
     static var primaryName: String {
         if let key = enabledModifierKeys.first { return key.id == "fn" ? "fn" : key.name }
+        if delEnabled { return "Del" }
         return custom.first?.label ?? "dictation"
     }
 
@@ -49,6 +50,45 @@ enum Shortcuts {
     private static let firstID: UInt32 = 100
     private static var registered: [UInt32] = []
     private static var held = Set<UInt32>()
+
+    // MARK: Del (forward delete) on its own
+
+    private static let delID: UInt32 = 50
+    private static var delHeld = false
+    static var delEnabled: Bool { Settings.shared.dictationKeys.contains("del") }
+
+    /// Del starts dictation without needing Karabiner. On a Mac keyboard fn+Backspace sends the
+    /// same key, so with fn held the keystroke is passed on and still deletes forward.
+    static func registerDel() {
+        GlobalHotkey.unregister(delID)
+        delHeld = false
+        guard delEnabled else { return }
+        GlobalHotkey.register(id: delID, keyCode: kVK_ForwardDelete, modifiers: 0) { pressed in
+            if pressed {
+                if CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_Function)) && !delHeld {
+                    Controller.shared.otherKeyDown()   // fn was a modifier here, not dictation
+                    passThroughForwardDelete()
+                    return
+                }
+                guard !delHeld else { return }
+                delHeld = true
+                Controller.shared.triggerDown()
+            } else if delHeld {
+                delHeld = false
+                Controller.shared.triggerUp()
+            }
+        }
+    }
+
+    private static func passThroughForwardDelete() {
+        GlobalHotkey.unregister(delID)
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ForwardDelete), keyDown: down)
+            e?.flags = .maskSecondaryFn
+            e?.post(tap: .cgSessionEventTap)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { registerDel() }
+    }
 
     static func registerCustom() {
         registered.forEach(GlobalHotkey.unregister)
@@ -130,6 +170,7 @@ enum Shortcuts {
         let alone = worksAlone(keyCode)
         if modifiers == 0 && !alone { return "Add ⌃, ⌥ or ⌘ so the key still types normally. Del, Insert, Home, End, Page Up/Down and F-keys work alone." }
         if modifiers == shiftKey && !alone { return "Shift alone isn't enough. Add ⌃, ⌥ or ⌘." }
+        if keyCode == kVK_ForwardDelete && modifiers == 0 { return "Turn on Del in the list above instead." }
         if keyCode == kVK_ANSI_V && modifiers == controlKey { return "⌃V already opens your history." }
         if custom.contains(where: { $0.keyCode == keyCode && $0.modifiers == modifiers }) { return "You already have that shortcut." }
         return nil

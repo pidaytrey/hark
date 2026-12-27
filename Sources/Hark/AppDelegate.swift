@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // Ctrl+V opens the transcript history from anywhere.
         GlobalHotkey.register(id: 1, keyCode: kVK_ANSI_V, modifiers: controlKey, onPress: { HistoryPanel.shared.toggle() })
         Shortcuts.registerCustom()
+        Shortcuts.registerDel()
         AudioDucker.restoreAfterCrash()
         KeyMonitor.shared.start()
         HistoryPanel.shared.build()

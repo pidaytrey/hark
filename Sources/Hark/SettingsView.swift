@@ -138,6 +138,12 @@ struct SettingsView: View {
                             if on { settings.dictationKeys.append(key.id) }
                         }))
                 }
+                Toggle("Del (forward delete, not Backspace)", isOn: Binding(
+                    get: { settings.dictationKeys.contains("del") },
+                    set: { on in
+                        settings.dictationKeys.removeAll { $0 == "del" }
+                        if on { settings.dictationKeys.append("del") }
+                    }))
                 ForEach(Shortcuts.custom, id: \.self) { shortcut in
                     HStack {
                         Text(shortcut.label).font(.system(.body, design: .rounded).weight(.medium))

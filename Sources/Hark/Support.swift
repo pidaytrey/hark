@@ -55,7 +55,7 @@ final class Settings: ObservableObject {
     private func get<T>(_ key: String, _ fallback: T) -> T { d.object(forKey: key) as? T ?? fallback }
 
     /// Modifier keys that start dictation on their own: fn, rightOption, rightCommand, rightControl, rightShift.
-    @Published var dictationKeys: [String] { didSet { d.set(dictationKeys, forKey: "dictationKeys") } }
+    @Published var dictationKeys: [String] { didSet { d.set(dictationKeys, forKey: "dictationKeys"); Shortcuts.registerDel() } }
     /// Extra shortcuts recorded by the user, as "keyCode:carbonModifiers:label".
     @Published var customShortcuts: [String] { didSet { d.set(customShortcuts, forKey: "customShortcuts"); Shortcuts.registerCustom() } }
     @Published var lowerAudio: Bool { didSet { d.set(lowerAudio, forKey: "lowerAudio") } }
