@@ -71,9 +71,6 @@ final class KeyMonitor {
                 DispatchQueue.main.async { Controller.shared.otherKeyDown() }
             }
         } else if type == .keyDown {
-            if code == Int64(kVK_Escape), Controller.shared.isRecording {
-                DispatchQueue.main.async { Controller.shared.cancel() }
-            }
             if isDown { DispatchQueue.main.async { Controller.shared.otherKeyDown() } }
         }
         return pass

@@ -4,7 +4,7 @@ Private dictation for your Mac. Hold the **fn / Globe** key, talk, let go, and y
 
 ## What it does
 
-- **Push to talk or hands-free.** Hold fn to talk and release to finish, or tap fn once to keep recording until you tap it again. Esc cancels.
+- **Push to talk or hands-free.** Hold fn to talk and release to finish, or tap fn once to keep recording until you tap it again. Click the X on the indicator to throw a recording away.
 - **Your keys.** Use fn, Del (forward delete), any right-hand modifier (Option, Command, Control, Shift), or record your own shortcuts such as ⌃⌥Space, F5 or Del (forward delete), as many as you like (Settings → General).
 - **Quieter while you talk.** Other audio is turned down while recording and back up afterwards (on by default; adjustable or off in Settings → General).
 - **Pill or notch.** Show recording in a small pill you can drag anywhere, or on a MacBook with a notch, have it drop down from the notch or open out from its sides (Settings → General).

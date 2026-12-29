@@ -48,7 +48,7 @@ final class Controller {
             // Quick tap: keep recording hands-free until the next tap.
             holdTimer?.invalidate()
             mode = .toggle
-            HUD.shared.state.hint = "Tap \(hotkeyName) to finish · esc to cancel"
+            HUD.shared.state.hint = "Tap \(hotkeyName) to finish"
         case .hold:
             finish()
         case .idle, .toggle:
@@ -66,7 +66,7 @@ final class Controller {
         if mode == .idle {
             if begin() {
                 mode = .toggle
-                HUD.shared.state.hint = "Tap \(hotkeyName) to finish · esc to cancel"
+                HUD.shared.state.hint = "Tap \(hotkeyName) to finish"
             }
         } else {
             finish()
@@ -134,7 +134,7 @@ final class Controller {
         enqueue(id, paste: true)
     }
 
-    /// Esc: stop without transcribing. The audio stays in history so it can still be transcribed.
+    /// Stop without transcribing (the X button, or quitting). The audio stays in history so it can still be transcribed.
     func cancel() {
         guard let (id, duration) = endRecording() else { return }
         guard duration >= 1.0 else { remove(id); HUD.shared.hide(); return }
