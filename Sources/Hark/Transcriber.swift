@@ -36,10 +36,13 @@ final class Transcriber {
         return words.isEmpty ? "" : "Glossary: " + words.joined(separator: ", ") + "."
     }
 
+    /// One timed piece of Whisper's output.
+    struct Segment { let start: Double, end: Double, text: String }
+
     // MARK: public
 
     /// Blocking. Call from a background queue.
-    func transcribe(wav: URL, duration: Double) throws -> String {
+    func transcribe(wav: URL, duration: Double) throws -> [Segment] {
         guard modelExists else { throw TranscribeError.missingModel(Settings.shared.modelPath) }
         if Settings.shared.keepWarm, duration <= 600 {
             do {
@@ -87,17 +90,41 @@ final class Transcriber {
         "you", "bye", "bye bye", "okay", "so", "the", "i", "subtitles by the amara org community",
     ]
 
+    /// Sign-offs Whisper tacks onto the end of a recording, hearing them in the last quiet moment
+    /// or the click of the key that stopped it.
+    private static let tailPhantoms: Set<String> = [
+        "thank you", "thank you very much", "thanks", "thanks for watching", "thank you for watching",
+        "yeah", "yeah yeah", "yes", "okay", "ok", "okay okay", "hello", "hi", "hey", "great", "bye", "bye bye",
+        "you", "so", "alright", "all right", "oh", "um", "uh", "hmm", "mm", "wow", "cool", "nice",
+    ]
+
+    static func bare(_ text: String) -> String {
+        TextProcessor.stripArtifacts(text).lowercased()
+            .components(separatedBy: CharacterSet.letters.union(.whitespaces).inverted).joined()
+            .split(separator: " ").joined(separator: " ")
+    }
+
+    /// Drops a final short sign-off that sits in the last moment of the recording, after real speech.
+    static func dropPhantomTail(_ segments: [Segment], duration: Double) -> [Segment] {
+        var kept = segments
+        while kept.count >= 2, let last = kept.last,
+              last.end - last.start <= 1.2, last.end >= duration - 1.0,
+              tailPhantoms.contains(bare(last.text)) {
+            Log.write("transcriber: dropped a phantom ending (\(String(format: "%.1f", last.start))s)")
+            kept.removeLast()
+        }
+        return kept
+    }
+
     /// Transcribes with guards against silence. Returns raw Whisper text ("" when nothing was said).
     func run(wav: URL, duration: Double) throws -> String {
         let peak = Transcriber.peak(wav)
         if peak < 400 { return "" }   // digital or near silence
-        let raw = try transcribe(wav: wav, duration: duration)
+        let segments = Transcriber.dropPhantomTail(try transcribe(wav: wav, duration: duration), duration: duration)
+        let raw = segments.map(\.text).joined()
         if peak < 3000 {
             // Too quiet to be speech into the mic: drop the stock phrases Whisper makes up.
-            let bare = TextProcessor.stripArtifacts(raw).lowercased()
-                .components(separatedBy: CharacterSet.letters.union(.whitespaces).inverted).joined()
-                .trimmingCharacters(in: .whitespaces)
-            if Transcriber.phantoms.contains(bare) { return "" }
+            if Transcriber.phantoms.contains(Transcriber.bare(raw)) { return "" }
         }
         return raw
     }
@@ -125,12 +152,12 @@ final class Transcriber {
 
     // MARK: CLI
 
-    private func viaCLI(wav: URL) throws -> String {
+    private func viaCLI(wav: URL) throws -> [Segment] {
         guard let cli = Transcriber.binary("whisper-cli") else { throw TranscribeError.missingBinary }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: cli)
         var args = ["-m", Settings.shared.modelPath, "-f", wav.path, "-l", Settings.shared.language,
-                    "-np", "-nt", "-sns", "-t", "8"]
+                    "-np", "-sns", "-t", "8"]
         if !prompt.isEmpty { args += ["--prompt", prompt] }
         process.arguments = args
         let pipe = Pipe()
@@ -142,7 +169,24 @@ final class Transcriber {
         guard process.terminationStatus == 0 else {
             throw TranscribeError.failed("whisper-cli exited with code \(process.terminationStatus)")
         }
-        return String(data: data, encoding: .utf8) ?? ""
+        return Transcriber.parseCLI(String(data: data, encoding: .utf8) ?? "")
+    }
+
+    /// Reads lines like "[00:00:30.000 --> 00:00:30.490]   Thank you."
+    static func parseCLI(_ output: String) -> [Segment] {
+        func seconds(_ s: Substring) -> Double {
+            s.split(separator: ":").reduce(0) { $0 * 60 + (Double($1) ?? 0) }
+        }
+        return output.split(separator: "\n").compactMap { line in
+            guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else {
+                let text = line.trimmingCharacters(in: .whitespaces)
+                return text.isEmpty ? nil : Segment(start: 0, end: 0, text: " " + text)
+            }
+            let times = line[line.index(after: line.startIndex)..<close].components(separatedBy: " --> ")
+            guard times.count == 2 else { return nil }
+            let text = line[line.index(after: close)...].trimmingCharacters(in: .whitespaces)
+            return Segment(start: seconds(Substring(times[0])), end: seconds(Substring(times[1])), text: " " + text)
+        }
     }
 
     // MARK: server
@@ -207,13 +251,13 @@ final class Transcriber {
         try? FileManager.default.removeItem(at: Paths.serverPid)
     }
 
-    private func viaServer(wav: URL, duration: Double) throws -> String {
+    private func viaServer(wav: URL, duration: Double) throws -> [Segment] {
         let boundary = "hark-\(UUID().uuidString)"
         var body = Data()
         func field(_ name: String, _ value: String) {
             body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".data(using: .utf8)!)
         }
-        field("response_format", "json")
+        field("response_format", "verbose_json")
         field("temperature", "0.0")
         field("language", Settings.shared.language)
         if !prompt.isEmpty { field("prompt", prompt) }
@@ -224,11 +268,16 @@ final class Transcriber {
         let data = try request(path: "/inference", body: body,
                                contentType: "multipart/form-data; boundary=\(boundary)",
                                timeout: max(120, duration * 2))
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let text = json["text"] as? String else {
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw TranscribeError.failed("Unexpected reply from whisper-server")
         }
-        return text
+        if let segments = json["segments"] as? [[String: Any]] {
+            return segments.map { s in
+                Segment(start: s["start"] as? Double ?? 0, end: s["end"] as? Double ?? 0, text: s["text"] as? String ?? "")
+            }
+        }
+        guard let text = json["text"] as? String else { throw TranscribeError.failed("Unexpected reply from whisper-server") }
+        return [Segment(start: 0, end: 0, text: text)]
     }
 
     private func request(path: String, body: Data?, contentType: String?, timeout: TimeInterval) throws -> Data {
